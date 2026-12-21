@@ -480,6 +480,117 @@ the fetchers drop those before writing anything to disk. No "big fish" feature.
 - Facts only (where, what kind, which species, when placed); credited "Data:
   Georgia DNR Wildlife Resources Division".
 
+### Michigan DNR stocking, family fishing sites, boat launches, Fish Atlas — OPEN (public record), 2026-12-08
+
+Four layers on the State of Michigan's ArcGIS organisation (`Jdnp1TjADvSDxMAX`),
+each read from its item record (`arcgis.com/sharing/rest/content/items/<id>`),
+since michigan.gov pages refuse scripts (403):
+
+- Fish Stocking Report, https://www.arcgis.com/home/item.html?id=fc7739be5f5247e7bf7f2c6bc9471140
+  ("fish stocking events recorded by the Department of Natural Resources from
+  January 1979 to present"; it feeds the DNR Fish Stocking Database).
+- Family Friendly Fishing Points, https://www.arcgis.com/home/item.html?id=2207c2473c1b4bd0ab9f553480a1c0cf
+- DNR State Sponsored Developed Boating Access Sites, https://www.arcgis.com/home/item.html?id=b51a7d25c79044d7a022b40ec8f2d01d
+- Michigan Fish Atlas, https://www.arcgis.com/home/item.html?id=dbcc7a023f644875ad0fc9dea08ae80b
+
+Terms, the same on all four items (licenseInfo, read 2026-12-08): "This
+dataset is a public record and, as more fully described below, there are no
+restrictions on the use, reproduction, or distribution of this dataset."
+(the boating item says "information" for "dataset"). The same text: "These
+terms do not apply to other materials or content, including maps or logos,
+that may be located on the site or portal containing this dataset." The DNR
+website terms (michigan.gov/dnrpolicies, "personal and non-commercial use",
+as quoted by search results; the page itself refuses scripts) cover the
+website, not these datasets. Credit: "Data: Michigan Department of Natural
+Resources".
+
+- Stored: stocking 2016 on (water, county, species, year; private plants
+  under permit left out); family sites and launches as confirmed public
+  access points with the species DNR lists. Never fetched: the layers'
+  editor names, phone numbers and photos.
+- Fish Atlas: checked, not imported. Of its 12,270 records since 2000, 9
+  are from inland lakes (8,867 Great Lakes, 3,394 streams); a lake's box
+  would credit stream fish to Lake Michigan. Its `Source` column names
+  people (rule 8).
+- Importer: `python -m app.data_import.mi_dnr_import --fetch` (cache
+  `backend/mi_dnr_cache/`, git-ignored).
+
+### New York, Pennsylvania, Florida, North Carolina, Wisconsin agency data, 2026-12-18
+
+Researched 2026-12-18 (docs/state-data-research/<ST>.md, SUMMARY.md); the
+owner approved these five states that day, with the conditions below.
+Importer: `backend/app/data_import/state_agency_import.py` (cache
+`backend/state_agency_cache/`, gitignored). Only facts are kept: where a
+site is and what kind, parking yes/no, which fish an agency lists or
+stocked and the year. No agency text, photos or staff names (each layer is
+fetched with a short field list).
+
+- **New York — OPEN.** data.ny.gov datasets under the OPEN-NY Terms of Use
+  (https://data.ny.gov/download/77gx-ii52/application/pdf), which welcome
+  reuse including in apps and ask no attribution; the State may withdraw
+  the terms (owner 2026-12-18: if so, take the data down). Datasets:
+  Recommended Fishing Lakes and Ponds (mw8j-wduf), Boat Launch Sites by
+  Waterbody (icvg-v8xr), Boat Launch Sites by State Parks or Marine Facility
+  (2gcg-hikh), Points of Interest on DEC Lands, fishing assets only
+  (yvkb-z58x), Fish Stocking Lists (Actual) since 2016 (e52k-ymww; streams
+  left out, lakes matched by name within the county). Not used: DEC's own
+  web pages ("commercial use requires written permission",
+  https://dec.ny.gov/about/website-usage-and-policies/website-content-usage)
+  and the DECinfo Locator services ("You may not reuse the contents for
+  commercial purposes." — NC).
+- **Pennsylvania — OPEN (with credit and a note of changes).** PFBC map
+  services, every layer's Use Constraints: "None provided credit is given to
+  the Pennsylvania Fish and Boat Commission (PFBC) as long as the data is in
+  its original unaltered state. If modifications are made to the data set,
+  users are obligated to describe the types of modifications they have
+  made." (item 603b0926f4d94ef08f5e5e38e8a0d51f). Our citation says what we
+  kept and that we matched it to OpenStreetMap lakes (owner 2026-12-18).
+  Layers: Stocked Trout Water Bodies (points; no species named, so the lake
+  is verified without one), Warmwater/Coolwater Fisheries lake layers, one
+  per species (WWCW_FisheriesStatewide; the joined layer fails to query),
+  Fishing and Boating Access Points (private and unknown owners left out).
+  Not used: PASDA downloads (they add a user indemnity clause), the trout
+  and warmwater stocking query pages (all rights reserved).
+- **Florida — OPEN (public domain, FWC-FWRI credited).** Fish Management
+  Areas (layer `/metadata`: "This data set is in the public domain, and the
+  recipient may not assert any proprietary rights thereto"; "FWC-FWRI must
+  be credited") and the FWC Florida Boat Ramp Inventory (same; freshwater
+  ramps "Open for Business" only). A lake whose centre lies inside an FMA is
+  verified and open. Not used for now: the stocking summary PDFs and the
+  fishing-forecast pages on myfwc.com (its robots.txt disallows ClaudeBot
+  and sets `ai-train=no, use=reference`; the owner may download the PDFs by
+  hand later); the bathymetry layer ("Any other use is prohibited"); the
+  token-only stocking locator (FORBIDDEN); the fishing pier layer (no
+  licence).
+- **North Carolina — OPEN.** NCWRC Public Fishing Areas and Boating Access
+  Areas, item licenseInfo: "This data was developed and is maintained by the
+  North Carolina Wildlife Resources Commission (NCWRC) for free and
+  unrestricted use." The NCWRC website terms say "All rights reserved"; the
+  dataset's own licence is the more specific and is followed (owner
+  2026-12-18). Public Mountain Trout Waters impoundments: RESTRICTED (facts +
+  link; citation as the item asks). Not used: the trout stocking schedules
+  on ncpaws.org (robots.txt disallows ClaudeBot), the Survey123 stocking
+  form (internal).
+- **Wisconsin — RESTRICTED (facts + link).** WI DNR map services; items say
+  only "This data is for informational purposes only … By using this
+  product for any purpose user agrees to be bound by all disclaimers found
+  here: https://dnr.wisconsin.gov/legal". The DNR web site's Acceptable Use
+  ("The material is for the noncommercial use of the general public.")
+  covers the site's material; we keep facts only, as for Texas and Georgia
+  (owner 2026-12-18, no letter to DNR). Layers: Annual Stocking Records –
+  Lakes (DNR hatcheries and ponds only, 2016 on; private, tribal and
+  federal plants left out), Public Boat Access Sites (abandoned left out),
+  Shore Fishing Sites. Not used: Lake Pages, survey PDFs, regulations and
+  classification layers.
+
+Not imported, and why: Minnesota (DNR's General Data & Software License
+says data "may not be resold, distributed or displayed for commercial
+purposes", and commercial users must apply,
+https://www.dnr.state.mn.us/aboutdnr/data-requests-commercial-use.html; the
+owner decided 2026-12-18 not to apply), Ohio (stocking needs a hand export
+from data.ohio.gov, which refuses scripts), Colorado, Washington, Missouri
+(researched, not started).
+
 ### GBIF — per-record licence
 
 Unchanged (ADR 0012): CC0 and CC BY records only in a commercial build

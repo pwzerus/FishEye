@@ -414,6 +414,19 @@ TEXT: dict[str, dict[str, str]] = {
         "ko": "오늘 무료 AI 답변을 모두 썼어요. 가이드 검색은 계속 무료이고, AI 답변은 내일(UTC) 다시 쓸 수 있어요.",
         "ja": "今日の無料AI回答はすべて使いました。ガイドの検索は引き続き無料で、AI回答は明日（UTC）また使えます。",
     },
+    # --- trip plans (api/trip_plan.py)
+    "You've used today's free plan. Come back tomorrow.": {
+        "zh": "今天的免费次数已用完，明天再来。",
+        "es": "Ya usaste el plan gratis de hoy. Vuelve mañana.",
+        "ko": "오늘 무료 이용 횟수를 다 썼어요. 내일 다시 이용해 주세요.",
+        "ja": "今日の無料回数は使い切りました。また明日どうぞ。",
+    },
+    "Pick a day from today to 30 days ahead.": {
+        "zh": "请选今天到 30 天以内的日期。",
+        "es": "Elige un día entre hoy y los próximos 30 días.",
+        "ko": "오늘부터 30일 안의 날짜를 골라 주세요.",
+        "ja": "今日から30日以内の日付を選んでください。",
+    },
 }
 
 # Guide fish and the photo check's look-alike groups, by the English the

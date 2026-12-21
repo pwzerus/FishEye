@@ -209,7 +209,7 @@ OSM = {"elements": [*PAYLOAD["elements"], FORK_ARM]}
 
 RECORDS = [
     _rec(1, 32.851, -95.951, "Largemouth Bass", year=2023),
-    _rec(2, 32.852, -95.952, "Largemouth Bass", year=2010, institutionCode="iNaturalist",
+    _rec(2, 32.852, -95.952, "Largemouth Bass", year=2016, institutionCode="iNaturalist",
          datasetName="iNaturalist research-grade observations", license=CC_BY_NC),
     _rec(3, 32.853, -95.953, "Channel Catfish", year=1968, basisOfRecord="PRESERVED_SPECIMEN"),
     # Lake Fork: bass is officially confirmed there, striped bass isn't.
@@ -266,7 +266,7 @@ def test_detail_summarises_reported_species_apart_from_confirmed_ones(client, im
     body = client.get(f"/api/waterbodies/{imported['tawakoni'].id}").json()
 
     assert body["species"] == []  # nothing official
-    bass, catfish = body["reported_species"]
+    (bass,) = body["reported_species"]
     assert bass == {
         "common_name": "Largemouth Bass",
         "records": 2,
@@ -279,8 +279,7 @@ def test_detail_summarises_reported_species_apart_from_confirmed_ones(client, im
         "weak": False,
         "also_confirmed": False,
     }
-    # One 1968 specimen: shown, but flagged as weak evidence.
-    assert (catfish["common_name"], catfish["records"], catfish["weak"]) == ("Channel Catfish", 1, True)
+    # The 1968 catfish specimen is older than 2015, so it isn't used at all.
 
 
 def test_a_reported_species_already_confirmed_officially_is_marked(client, imported):
@@ -292,7 +291,7 @@ def test_a_reported_species_already_confirmed_officially_is_marked(client, impor
 def test_the_map_list_counts_reported_species(client, imported):
     body = client.get("/api/waterbodies", params={"bbox": "-96.1,32.7,-95.4,32.9"}).json()
     counts = {w["name"]: w["reported_species_count"] for w in body}
-    assert counts["Lake Tawakoni"] == 2
+    assert counts["Lake Tawakoni"] == 1  # the 1968 catfish isn't counted
     assert counts["Lake Fork"] == 2
 
 

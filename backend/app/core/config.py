@@ -133,6 +133,12 @@ class Settings(BaseSettings):
     # What the paid model may cost in a calendar month, in US dollars, for
     # everyone together (services/ai_budget.py). 0 turns the model off.
     ai_monthly_budget_usd: float = 10.0
+    # Trip plans per free account per UTC day (services/trip_quota.py): one,
+    # FishEye's own text only. Plus: no limit, and the AI's "why these picks"
+    # paragraph; free accounts see no prompt to buy it (the product owner,
+    # 2026-12-18). Admins: no limit. The month's AI
+    # budget (ai_monthly_budget_usd) still bounds the paragraph's cost.
+    trip_plans_per_day: int = 1
 
     # Feature flags
     use_seed_data_only: bool = True

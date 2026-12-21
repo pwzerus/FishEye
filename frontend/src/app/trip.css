@@ -1,0 +1,100 @@
+/* The trip planner (app/trip, components/trip/TripPlanner.tsx). */
+.trip-page {
+  max-width: calc(760px + 2 * var(--gutter));
+}
+.trip-page .page-intro { padding-top: 40px; }
+.trip-planner {
+  display: grid;
+  gap: 22px;
+  padding-bottom: 48px;
+}
+.trip-form {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.trip-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 520px) {
+  .trip-row { grid-template-columns: 1fr; }
+}
+.trip-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.trip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.trip-chip input { accent-color: var(--brand); width: 18px; height: 18px; }
+.trip-chip.on {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+.trip-submit { width: 100%; justify-content: center; }
+.trip-left {
+  margin: -6px 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 15px;
+}
+.trip-plan {
+  display: grid;
+  gap: 18px;
+  scroll-margin-top: 80px;
+}
+.trip-plan h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+}
+.trip-plan p,
+.trip-plan li {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.trip-section {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.trip-section ul { margin: 0; padding-left: 20px; }
+.trip-missing { background: var(--surface-2); }
+.trip-why {
+  padding: 16px 18px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius);
+}
+.trip-src {
+  font-size: 13px;
+  line-height: 0;
+  margin-left: 1px;
+}
+.trip-src a { color: var(--brand-strong); text-decoration: none; }
+.trip-src a:hover { text-decoration: underline; }
+.trip-refusal {
+  padding: 16px 18px;
+  background: var(--surface-2);
+  border-radius: var(--radius);
+}
+.trip-note { color: var(--muted); font-size: 15px !important; text-align: center; }
+.trip-again { justify-self: center; }

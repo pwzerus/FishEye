@@ -128,8 +128,15 @@ def fetch(db: Session, state_code: str, cache: Path) -> Path:
                     time.sleep(5 * 2**attempt)
                     continue
                 resp.raise_for_status()
+                body = resp.json()
+                # ArcGIS Online reports its per-minute quota ("API calls for
+                # large geometry quota exceeded ... Retry after 60 sec") as
+                # HTTP 200 with an error body: wait the minute out.
+                if (body.get("error") or {}).get("code") == 429 and attempt < 3:
+                    print("  rate limited; waiting 65 s")
+                    time.sleep(65)
+                    continue
                 break
-            body = resp.json()
             if "error" in body:
                 raise RuntimeError(body["error"])
             for f in body.get("features") or []:

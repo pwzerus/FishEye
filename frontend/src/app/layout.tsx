@@ -22,6 +22,7 @@ import "./start.css";
 import "./lang.css";
 import "./catches.css";
 import "./analysis.css";
+import "./trip.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();

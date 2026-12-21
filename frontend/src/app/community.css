@@ -1966,8 +1966,9 @@ button.stat-card:hover {
 
 /* Likes, comments, leaderboards and alerts (components/community/Social.tsx, Leaderboard.tsx). */
 .pin-card-social { display: inline-flex; gap: 10px; margin-left: 10px; color: var(--muted); }
-.pin-card-social > span { display: inline-flex; align-items: center; gap: 3px; }
+.pin-card-social > span > [aria-hidden] { display: inline-flex; align-items: center; gap: 3px; }
 .pin-card-social svg { width: 13px; height: 13px; }
+.pin-card-social .is-liked svg { color: #d4546a; }
 .like-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border: 1px solid var(--line-strong, var(--line)); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast); }
 .like-button:hover:not(:disabled):not(.is-own) { border-color: #d4546a; color: #b8324b; }
 .like-button.is-liked { border-color: #e7a3b0; background: #fdecef; color: #b8324b; }

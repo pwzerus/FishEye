@@ -28,6 +28,7 @@ from app.api import (
     social,
     species,
     states,
+    trip_plan,
     visits,
     waterbodies,
     weather,
@@ -230,6 +231,7 @@ app.include_router(coastal_spots.router, prefix=settings.api_prefix)
 app.include_router(lake_reports.router, prefix=settings.api_prefix)
 app.include_router(visits.router, prefix=settings.api_prefix)
 app.include_router(gear.router, prefix=settings.api_prefix)
+app.include_router(trip_plan.router, prefix=settings.api_prefix)
 
 
 @app.get("/health")

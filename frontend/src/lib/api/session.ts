@@ -99,6 +99,34 @@ const json = (method: string, data?: unknown): RequestInit => ({
 export const postAskSummary = (payload: AskRequest) => sfetch<AskResponse>("/api/ask/summary", json("POST", payload));
 export const getAskAllowance = () => sfetch<AiAllowance>("/api/ask/allowance");
 
+// ------------------------------------------------------------------ trip plans
+
+export type TripOption = "first_time" | "shore_only";
+export interface TripPlanRequest {
+  place: string;
+  day: string; // YYYY-MM-DD
+  fish?: string | null; // a guide's common name
+  options: TripOption[];
+  lang: string;
+}
+export interface TripPlanAllowance {
+  signed_in: boolean;
+  limit: number | null;
+  remaining: number | null;
+  plus: boolean;
+}
+export interface TripPlanResponse {
+  refusal: "place_not_found" | "state_not_open" | "no_water" | null;
+  place_label: string | null;
+  why: string | null;
+  sections: { key: "where" | "when" | "gear" | "rules" | "safety" | "missing"; items: string[] }[];
+  facts: { id: string; source: string; url: string | null }[];
+  allowance: TripPlanAllowance;
+}
+/** A trip plan (backend api/trip_plan.py). Needs an account; one a day free, no limit on Plus. */
+export const postTripPlan = (payload: TripPlanRequest) => sfetch<TripPlanResponse>("/api/trip-plan", json("POST", payload));
+export const getTripPlanAllowance = () => sfetch<TripPlanAllowance>("/api/trip-plan/allowance");
+
 // ------------------------------------------------------------------ auth
 
 /** The signed-in user, or null. Uses /session, which answers "signed out"

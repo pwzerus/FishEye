@@ -23,8 +23,13 @@ from app.schemas.waterbody import ReportedSourceOut, ReportedSpeciesOut
 # "PD": U.S. federal data (USGS NAS), public domain.
 COMMERCIAL_LICENSES = ("CC0", "CC BY", "PD")
 
-# One record from before this year (or undated) is shown, but flagged as weak
-# evidence: a single 1960s museum specimen says little about the lake today.
+# Records from before this year, and undated ones, are not used at all: the
+# owner's call on 2026-12-21 ("2015年之前的记录都不看了，我们关注新的"). A
+# 1945 museum specimen says little about the lake today.
+REPORTED_SINCE_YEAR = 2015
+
+# One record from before this year is flagged as weak evidence. Unused while
+# REPORTED_SINCE_YEAR is later; kept so lowering the cut-off brings it back.
 WEAK_BEFORE_YEAR = 2000
 
 SOURCE_LABELS = {
@@ -37,7 +42,14 @@ SOURCE_LABELS = {
 }
 
 
+def recent(year: int | None) -> bool:
+    """Whether a record is new enough to use (see REPORTED_SINCE_YEAR)."""
+    return year is not None and year >= REPORTED_SINCE_YEAR
+
+
 def _licensed(stmt: Select) -> Select:  # type: ignore[type-arg]
+    """Recent records under licences a commercial build may show."""
+    stmt = stmt.where(SpeciesOccurrence.year >= REPORTED_SINCE_YEAR)
     if get_settings().gbif_exclude_noncommercial:
         return stmt.where(SpeciesOccurrence.license.in_(COMMERCIAL_LICENSES))
     return stmt

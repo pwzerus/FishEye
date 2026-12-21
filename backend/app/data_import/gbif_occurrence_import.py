@@ -63,6 +63,7 @@ from app.data_import.osm_waterbody_import import (
 from app.db.session import Base, SessionLocal, engine
 from app.knowledge.species_guides import GUIDES
 from app.models.waterbody import SpeciesOccurrence, State, Waterbody
+from app.services.reported_species import REPORTED_SINCE_YEAR
 
 GBIF_API = "https://api.gbif.org/v1"
 # Generous boxes around each state. Records outside the state proper are
@@ -71,13 +72,34 @@ STATE_BOUNDS: dict[str, tuple[tuple[float, float], tuple[float, float]]] = {
     "TX": ((25.8, 36.6), (-106.7, -93.5)),
     "GA": ((30.3, 35.1), (-85.7, -80.7)),
     "CA": ((32.4, 42.1), (-124.6, -114.0)),
+    # Both peninsulas; the box also covers bits of WI, IN, OH and Ontario,
+    # whose records fall in no Michigan lake and are dropped.
+    "MI": ((41.6, 48.4), (-90.5, -82.1)),
+    "NY": ((40.4, 45.1), (-79.8, -71.8)),
+    "PA": ((39.7, 42.3), (-80.6, -74.6)),
+    "FL": ((24.4, 31.1), (-87.7, -79.9)),
+    "NC": ((33.8, 36.6), (-84.4, -75.4)),
+    "WI": ((42.4, 47.1), (-92.9, -86.7)),
+    # Mainland and the Aleutians east of the 180th meridian; a box from
+    # OpenStreetMap would span the whole globe.
+    "AK": ((51.2, 71.5), (-179.2, -129.9)),
 }
+# Other states get a box drawn around their OpenStreetMap lakes (bounds_from_osm).
+BOX_MARGIN_DEG = 0.05
+
+# Only records from this year on are fetched for a new download; older ones
+# aren't used anywhere (app/services/reported_species.py, 2026-12-21).
+FETCH_SINCE_YEAR = REPORTED_SINCE_YEAR
+
+# Minnesota's agency data is on hold (docs/data-sources.md), and MARIS is
+# state agency survey data, so MARIS records there are left out.
+NO_MARIS = frozenset({"MN"})
 PAGE_SIZE = 300
 # GBIF documents a 100,000-record paging depth, but users report errors past
 # 10,000. Every query window is split until it holds fewer than this.
 MAX_WINDOW = 9_000
 MAX_UNCERTAINTY_M = 1_000
-REQUEST_DELAY_S = 0.25
+REQUEST_DELAY_S = 1.0
 
 # Names GBIF may file a species under besides the guide's scientific name.
 # Largemouth bass taxonomy is in flux (Florida bass, M. nigricans).
@@ -92,10 +114,19 @@ EXTRA_NAMES: dict[str, list[str]] = {
 
 
 def _get_json(client: httpx.Client, path: str, params: dict[str, Any]) -> dict[str, Any]:
-    for attempt in range(4):
-        resp = client.get(f"{GBIF_API}{path}", params=params)
-        if resp.status_code in (429, 500, 502, 503, 504) and attempt < 3:
-            time.sleep(2**attempt)
+    for attempt in range(6):
+        try:
+            resp = client.get(f"{GBIF_API}{path}", params=params)
+        except httpx.TransportError:  # dropped connection: wait and ask again
+            if attempt == 5:
+                raise
+            time.sleep(30 * 2**attempt)
+            continue
+        if resp.status_code in (429, 500, 502, 503, 504) and attempt < 5:
+            # Honour Retry-After when GBIF sends it; otherwise back off
+            # from 30 s (a few seconds is not enough after a big state).
+            wait = resp.headers.get("Retry-After")
+            time.sleep(float(wait) if wait and wait.isdigit() else 30 * 2**attempt)
             continue
         resp.raise_for_status()
         time.sleep(REQUEST_DELAY_S)
@@ -191,13 +222,24 @@ KEEP_FIELDS = (
 )
 
 
+def bounds_from_osm(osm_payload: dict[str, Any]) -> tuple[tuple[float, float], tuple[float, float]]:
+    """((south, north), (west, east)) around every lake in the payload."""
+    lakes = parse_elements(osm_payload)[0]
+    if not lakes:
+        raise ValueError("no lakes in the OpenStreetMap payload")
+    m = BOX_MARGIN_DEG
+    return ((min(lk.bounds.south for lk in lakes) - m, max(lk.bounds.north for lk in lakes) + m),
+            (min(lk.bounds.west for lk in lakes) - m, max(lk.bounds.east for lk in lakes) + m))
+
+
 def fetch_all(
-    client: httpx.Client, taxon_keys: dict[str, list[int]], state_code: str = "TX"
+    client: httpx.Client, taxon_keys: dict[str, list[int]], state_code: str = "TX",
+    bounds: tuple[tuple[float, float], tuple[float, float]] | None = None,
 ) -> list[dict[str, Any]]:
-    lat, lng = STATE_BOUNDS[state_code]
+    lat, lng = bounds or STATE_BOUNDS[state_code]
     records: list[dict[str, Any]] = []
     seen: set[int] = set()
-    full = Window(lat, lng, (1800, 2030))
+    full = Window(lat, lng, (FETCH_SINCE_YEAR, 2030))
     for common_name, keys in taxon_keys.items():
         for key in keys:
             raw = _fetch_window(client, key, full)
@@ -395,6 +437,15 @@ def replace_occurrences(
         }
         for wb_id, r in matched
     ]
+    # A lake on a state line is in both states' OpenStreetMap extracts, and
+    # the query boxes overlap: a record the neighbouring state already holds
+    # stays with it (one row per GBIF record).
+    ids = [row["source_record_id"] for row in rows]
+    taken: set[str] = set()
+    for i in range(0, len(ids), 900):
+        taken |= set(db.scalars(select(SpeciesOccurrence.source_record_id).where(
+            SpeciesOccurrence.source == "gbif", SpeciesOccurrence.source_record_id.in_(ids[i:i + 900]))))
+    rows = [row for row in rows if row["source_record_id"] not in taken]
     if rows:
         db.execute(insert(SpeciesOccurrence), rows)
     db.flush()
@@ -408,7 +459,14 @@ def run(db: Session, state_code: str, osm_payload: dict[str, Any], records: list
     # in any piece of a lake goes to that lake.
     lakes = merge_pieces(parse_elements(osm_payload)[0])
     targets = lake_targets(db, state, lakes)
+    left_out = 0
+    if state.code in NO_MARIS:
+        kept = [r for r in records if source_group(r) != "maris"]
+        left_out, records = len(records) - len(kept), kept
     matched, summary = match_records(lakes, records, targets)
+    if left_out:
+        summary.records_read += left_out
+        summary.skipped["MARIS (state agency data on hold here)"] = left_out
     replace_occurrences(db, state, matched)
     return summary
 
@@ -422,11 +480,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     code = args.state.upper()
-    if code not in STATE_BOUNDS:
-        print(f"unsupported state {code!r}; add it to STATE_BOUNDS first", file=sys.stderr)
-        return 2
-
     osm_payload = json.loads(args.osm.read_text(encoding="utf-8"))
+    bounds = STATE_BOUNDS.get(code) or bounds_from_osm(osm_payload)
     if args.from_file:
         records = json.loads(args.from_file.read_text(encoding="utf-8"))
     else:
@@ -435,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
             print("Resolving species names on GBIF...")
             keys = resolve_taxon_keys(client)
             print(f"Fetching {code} records (a few minutes)...")
-            records = fetch_all(client, keys, code)
+            records = fetch_all(client, keys, code, bounds)
         if args.save_raw:
             # A bad path must not throw away minutes of downloading: warn
             # and import anyway (the records are only a cache for re-runs).

@@ -539,6 +539,19 @@ class AiUsage(Base):
     used: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class TripPlanUsage(Base):
+    """Trip plans made on one day (UTC), for services/trip_quota.py. Kept
+    like AiUsage: per email address as a one-way key, 30 days."""
+
+    __tablename__ = "trip_plan_usage"
+    __table_args__ = (UniqueConstraint("email_key", "day", name="uq_trip_plan_usage_email_day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email_key: Mapped[str] = mapped_column(String(64), index=True)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    used: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class AskMiss(Base):
     """A question Ask couldn't answer from the guides (services/ask_misses.py),
     so the guides grow where people actually ask. No account, no IP: the

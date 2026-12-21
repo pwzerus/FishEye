@@ -90,6 +90,7 @@ export default async function FieldHome() {
         { icon: "pin", title: t.actionRules, text: t.actionRulesText, href: "/rules" },
         { icon: "hook", title: t.actionGear, text: t.actionGearText, href: "/gear" },
         { icon: "map", title: t.actionMap, text: t.actionMapText, href: "/map" },
+        { icon: "map", title: t.actionTrip, text: t.actionTripText, href: "/trip" },
         { icon: "ask", title: t.actionAsk, text: t.actionAskText, href: "/ask" },
       ] as const).map((action) => <Link key={action.href} href={action.href} className="home-action"><span className="home-action-icon"><ActionIcon name={action.icon}/></span><span><h2>{action.title}</h2><p>{action.text}</p></span><ActionIcon name="arrow"/></Link>)}
     </section>

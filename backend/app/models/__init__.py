@@ -1,6 +1,7 @@
 from app.models.community import (  # noqa: F401
     AiSpend,
     AiUsage,
+    TripPlanUsage,
     AskMiss,
     AuditLog,
     CatchGear,
@@ -65,6 +66,7 @@ __all__ = [
     "SpeciesAlert",
     "AuditLog",
     "AiUsage",
+    "TripPlanUsage",
     "AskMiss",
     "TackleShop",
     "CoastalSpot",

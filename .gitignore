@@ -43,6 +43,8 @@ backend/osm_cache/
 backend/cdfw_cache/
 backend/padus_cache/
 backend/usgs_nas_cache/
+backend/mi_dnr_cache/
+backend/state_agency_cache/
 backend/records_cache/
 backend/census_cache/
 # Photos the fish recognizer is measured against (app/cli/fish_id_photos.py)

@@ -506,6 +506,20 @@ describe("PinCard", () => {
     expect(screen.getByText("Lake Fork")).toBeInTheDocument();
   });
 
+  it("shows likes and comments even at 0, likes first, with an empty heart", () => {
+    render(<PinCard pin={pin()} />);
+    const likes = screen.getByText("0 likes");
+    const comments = screen.getByText("0 comments");
+    expect(likes.compareDocumentPosition(comments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(likes.parentElement!.querySelector("svg")).toHaveAttribute("fill", "none");
+  });
+
+  it("fills the heart only on a catch you liked", () => {
+    render(<PinCard pin={pin({ like_count: 3, comment_count: 1, liked_by_me: true })} />);
+    expect(screen.getByText("3 likes").parentElement!.querySelector("svg")).toHaveAttribute("fill", "currentColor");
+    expect(screen.getByText("1 comment")).toBeInTheDocument();
+  });
+
   it("formats calendar dates without shifting them a day", () => {
     expect(formatDay("2026-09-20")).toContain("20");
   });

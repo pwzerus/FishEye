@@ -19,24 +19,28 @@ function Bubble() {
   );
 }
 
-/** Under a card in a list: how many, not a button (the whole card is a link). */
+/** Under a card in a list: how many, not a button (the whole card is a link).
+ * Both counts show, 0 included, likes first (a tester, 2026-11-27). The heart
+ * is filled only on a catch you liked, as on the like button. */
 export function SocialCounts({ pin }: { pin: PinSummary }) {
   const t = useT().social;
   const likes = pin.like_count ?? 0;
   const comments = pin.comment_count ?? 0;
-  if (likes === 0 && comments === 0) return null;
+  const liked = pin.liked_by_me ?? false;
   return (
     <span className="pin-card-social">
-      {likes > 0 && (
-        <span aria-label={t.likes(likes)}>
-          <Heart filled /> {likes}
+      <span className={liked ? "is-liked" : undefined}>
+        <span aria-hidden="true">
+          <Heart filled={liked} /> {likes}
         </span>
-      )}
-      {comments > 0 && (
-        <span aria-label={t.commentCount(comments)}>
+        <span className="sr-only">{t.likes(likes)}</span>
+      </span>
+      <span>
+        <span aria-hidden="true">
           <Bubble /> {comments}
         </span>
-      )}
+        <span className="sr-only">{t.commentCount(comments)}</span>
+      </span>
     </span>
   );
 }
