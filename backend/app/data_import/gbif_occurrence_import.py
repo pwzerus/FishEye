@@ -19,10 +19,12 @@ confirmed species.
 HOW A RECORD IS MATCHED TO A LAKE
 ---------------------------------
 - Coordinates must be precise to MAX_UNCERTAINTY_M; fossils are dropped.
-- A record goes to the smallest OSM lake bounding box containing it. A box
-  is larger than the water, so shoreline and inflowing-creek records can
-  count. The UI says so. Matching to real lake outlines needs the polygons,
-  which the OSM import doesn't keep yet.
+- A record goes to the smallest OSM lake bounding box containing it whose
+  water it is on or within SHORE_M of, by the lake outlines water_shapes.py
+  stored (ADR 0040), so bank and inflowing-creek records still count. Before
+  2026-12-22 the box alone decided, and Lake Michigan's box, which reaches
+  far inland, took records from Michigan ponds. A lake with no outline
+  stored is still matched by its box.
 - An OSM element that is one of our verified lakes (the importer's own twin
   rule) credits that verified lake, so TPWD lakes get their records too.
 
@@ -47,7 +49,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Iterable
 
 import httpx
 from sqlalchemy import delete, insert, select
@@ -62,8 +64,10 @@ from app.data_import.osm_waterbody_import import (
 )
 from app.db.session import Base, SessionLocal, engine
 from app.knowledge.species_guides import GUIDES
+from app.models.water import WaterPiece
 from app.models.waterbody import SpeciesOccurrence, State, Waterbody
 from app.services.reported_species import REPORTED_SINCE_YEAR
+from app.services.water import SNAP_M, neighbour_cells, piece_distance
 
 GBIF_API = "https://api.gbif.org/v1"
 # Generous boxes around each state. Records outside the state proper are
@@ -271,12 +275,68 @@ class LakeIndex:
                 for cx in range(math.floor(b.west / CELL_DEG), math.floor(b.east / CELL_DEG) + 1):
                     self.cells[(cy, cx)].append(i)
 
-    def lookup(self, lat: float, lng: float) -> OsmLake | None:
+    def lookup(self, lat: float, lng: float, near: Near | None = None) -> OsmLake | None:
+        """The smallest lake whose box holds the point and, given `near`,
+        whose water the point is near."""
         cell = (math.floor(lat / CELL_DEG), math.floor(lng / CELL_DEG))
         hits = [self.lakes[i] for i in self.cells.get(cell, []) if self.lakes[i].bounds.contains(lat, lng)]
-        if not hits:
-            return None
-        return min(hits, key=lambda lake: lake.bounds.area())
+        for lake in sorted(hits, key=lambda lake: lake.bounds.area()):
+            if near is None or near(lake, lat, lng):
+                return lake
+        return None
+
+
+# A record this close to a lake's outline is the lake's: photos from the bank,
+# GPS error. The same distance a catch may be from named water (services/water.py).
+SHORE_M = SNAP_M
+
+Near = Callable[[OsmLake, float, float], bool]
+
+
+class Outlines:
+    """The lake outlines in water_pieces, for asking whether a point is on a
+    lake's water or near it. Pieces are read one grid cell at a time."""
+
+    def __init__(self, db: Session, waterbody_ids: Iterable[int]) -> None:
+        self.db = db
+        ids = sorted(set(waterbody_ids))
+        self.outlined: set[int] = set()
+        for i in range(0, len(ids), 900):
+            self.outlined |= set(db.scalars(
+                select(WaterPiece.waterbody_id).where(WaterPiece.waterbody_id.in_(ids[i:i + 900])).distinct()))
+        self._cells: dict[int, list[tuple[int, str, str]]] = {}
+
+    def _pieces(self, cell: int) -> list[tuple[int, str, str]]:
+        if cell not in self._cells:
+            self._cells[cell] = [
+                (wid, shape, geometry) for wid, shape, geometry in self.db.execute(
+                    select(WaterPiece.waterbody_id, WaterPiece.shape, WaterPiece.geometry)
+                    .where(WaterPiece.cell == cell, WaterPiece.waterbody_id.is_not(None)))
+            ]
+        return self._cells[cell]
+
+    def near(self, waterbody_id: int, lat: float, lng: float) -> bool:
+        """On the lake's water or within SHORE_M of it; True for a lake with
+        no outline stored (its box is all we have)."""
+        if waterbody_id not in self.outlined:
+            return True
+        return any(
+            wid == waterbody_id and piece_distance(shape, geometry, lat, lng) <= SHORE_M
+            for cell in neighbour_cells(lat, lng)
+            for wid, shape, geometry in self._pieces(cell)
+        )
+
+
+def near_water(db: Session, targets: dict[str, int]) -> Near:
+    """A `near` test for LakeIndex.lookup. A lake that isn't in the database
+    passes, so the record is still dropped as "lake not in database"."""
+    outlines = Outlines(db, targets.values())
+
+    def near(lake: OsmLake, lat: float, lng: float) -> bool:
+        wb_id = targets.get(lake.osm_ref)
+        return wb_id is None or outlines.near(wb_id, lat, lng)
+
+    return near
 
 
 def usable(record: dict[str, Any]) -> bool:
@@ -334,6 +394,7 @@ def match_records(
     lakes: list[OsmLake],
     records: list[dict[str, Any]],
     target_for: dict[str, int],  # osm_ref -> waterbody id
+    near: Near | None = None,
 ) -> tuple[list[tuple[int, dict[str, Any]]], MatchSummary]:
     """(waterbody_id, record) pairs, plus what was dropped and why."""
     summary = MatchSummary(records_read=len(records))
@@ -358,9 +419,11 @@ def match_records(
         if not usable(r):
             skipped["coordinates imprecise"] += 1
             continue
-        lake = index.lookup(float(r["decimalLatitude"]), float(r["decimalLongitude"]))
+        lat, lng = float(r["decimalLatitude"]), float(r["decimalLongitude"])
+        lake = index.lookup(lat, lng, near)
         if lake is None:
-            skipped["not in any lake"] += 1
+            boxed = near is not None and index.lookup(lat, lng) is not None
+            skipped["in a lake's box, off its water" if boxed else "not in any lake"] += 1
             continue
         wb_id = target_for.get(lake.osm_ref)
         if wb_id is None:
@@ -463,7 +526,7 @@ def run(db: Session, state_code: str, osm_payload: dict[str, Any], records: list
     if state.code in NO_MARIS:
         kept = [r for r in records if source_group(r) != "maris"]
         left_out, records = len(records) - len(kept), kept
-    matched, summary = match_records(lakes, records, targets)
+    matched, summary = match_records(lakes, records, targets, near_water(db, targets))
     if left_out:
         summary.records_read += left_out
         summary.skipped["MARIS (state agency data on hold here)"] = left_out

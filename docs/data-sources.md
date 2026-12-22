@@ -632,6 +632,17 @@ domain): `/points` asked once for a point inside each county of AK, AZ, FL, ID,
 IN, KS, KY, MI, ND, NE, NV, OR, SD, TN and TX, saved as
 `backend/app/data/county_tz.json`.
 
+GBIF and NAS records matched by lake outline, 2026-12-22: a record now goes to
+a lake only if it is on the lake's water or within 150 m of its outline (the
+outlines `water_shapes.py` stored, ADR 0040); a lake with no outline is still
+matched by its box. Before, the box alone decided, and Lake Michigan's box,
+which reaches far inland, took the records of Michigan ponds when Indiana was
+imported first (13 Michigan lakes lost their only records on the live site).
+Re-imported locally from the 2026-12-21 caches (GBIF twice, so records a
+neighbour state held by mistake reach their own lake): planner lakes 3,036 to
+3,019; Michigan 364 to 374; Florida 33 to 26 (Lake Apopka's one usable record
+is 2.7 km off its water; Lake Monroe's and Newnans Lake's are 180–190 m off).
+
 ## Rules: who sets them, and their pages
 
 ### Every state's fish and wildlife agency — links only

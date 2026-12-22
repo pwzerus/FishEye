@@ -5,6 +5,7 @@ scoring or the AI advisor. Network-free throughout.
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -16,7 +17,9 @@ from app.core.config import get_settings
 from app.data_import import gbif_occurrence_import as gbif
 from app.data_import import osm_waterbody_import as osm
 from app.data_import.osm_waterbody_import import Bounds, OsmLake
+from app.models.water import WaterPiece, cell_of
 from app.models.waterbody import SpeciesOccurrence, Waterbody, WaterbodySpecies
+from app.services.water import encode
 from tests.test_osm_import import PAYLOAD, _lake, _snapshot
 
 CC0 = "http://creativecommons.org/publicdomain/zero/1.0/legalcode"
@@ -133,6 +136,18 @@ def test_a_point_goes_to_the_smallest_lake_that_contains_it():
     assert index.lookup(30.11, -97.09).osm_ref == "way/2"
     assert index.lookup(30.30, -96.90).osm_ref == "way/1"
     assert index.lookup(31.0, -96.0) is None
+
+
+def test_a_point_off_the_smallest_lakes_water_goes_to_the_next_lake_or_none():
+    big = _box("way/1", "Big Reservoir", 30.0, -97.2, 30.4, -96.8)
+    cove = _box("way/2", "Cove", 30.10, -97.10, 30.12, -97.08)
+    index = gbif.LakeIndex([big, cove])
+
+    def only_big(lake, lat, lng):
+        return lake.osm_ref == "way/1"
+
+    assert index.lookup(30.11, -97.09, only_big).osm_ref == "way/1"
+    assert index.lookup(30.11, -97.09, lambda lake, lat, lng: False) is None
 
 
 def test_records_with_poor_coordinate_precision_are_ignored():
@@ -357,3 +372,27 @@ def test_records_in_any_piece_of_a_merged_lake_go_to_that_lake(db_session, seede
         "relation/30", "Embalse Norte", 32.8, -95.6, Bounds(32.7, -95.7, 32.9, -95.5), "reservoir", extra_refs=("way/31",)
     )
     assert gbif.lake_targets(db_session, seeded_lake["state"], [merged]) == {"relation/30": verified.id}
+
+
+def test_a_record_in_a_lakes_box_but_off_its_water_is_left_out(db_session, seeded_lake):
+    """Lake Michigan's box reaches far inland, and until 2026-12-22 it took
+    the records of Michigan ponds inside it. Now a lake with an outline only
+    takes records on its water or near its bank; one without still has its box."""
+    osm.run("TX", OSM, db_session)
+    tawakoni = db_session.scalar(select(Waterbody).where(Waterbody.name == "Lake Tawakoni"))
+    ring = [(32.845, -95.955), (32.845, -95.945), (32.855, -95.945), (32.855, -95.955), (32.845, -95.955)]
+    db_session.add(WaterPiece(state_code="TX", waterbody_id=tawakoni.id, shape="area",
+                              cell=cell_of(32.85, -95.95), geometry=json.dumps([[encode(ring)]])))
+    db_session.flush()
+    records = [
+        _rec(1, 32.851, -95.951, year=2023),
+        _rec(2, 32.8558, -95.951, year=2023),  # about 90 m off the bank
+        _rec(3, 32.868, -95.968, year=2023),  # in the box, 2 km from the water
+        _rec(4, 32.80, -95.59, year=2019),  # Lake Fork has no outline stored
+    ]
+
+    summary = gbif.run(db_session, "TX", OSM, records)
+
+    held = dict(db_session.execute(select(SpeciesOccurrence.source_record_id, SpeciesOccurrence.waterbody_id)).all())
+    assert held == {"1": tawakoni.id, "2": tawakoni.id, "4": seeded_lake["waterbody"].id}
+    assert summary.skipped == {"in a lake's box, off its water": 1}

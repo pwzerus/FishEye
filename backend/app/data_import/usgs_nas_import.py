@@ -14,8 +14,9 @@ says the fish is no longer there (failed, extirpated, eradicated), and fish
 species_names.py doesn't know.
 
 Lakes are matched like GBIF records: the smallest OpenStreetMap lake box
-holding the point; in California also the boxes of lakes added from CDFW's
-layer (cdfw_import.py). Re-running replaces the state's NAS records.
+holding the point whose water, by its stored outline, the point is on or
+near; in California also the boxes of lakes added from CDFW's layer
+(cdfw_import.py). Re-running replaces the state's NAS records.
 
     python -m app.data_import.usgs_nas_import --state CA --fetch
     python -m app.data_import.usgs_nas_import --state CA --osm osm_cache/ca_osm.json
@@ -35,7 +36,7 @@ from typing import Any
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
-from app.data_import.gbif_occurrence_import import LakeIndex, lake_targets
+from app.data_import.gbif_occurrence_import import LakeIndex, lake_targets, near_water
 from app.data_import.osm_waterbody_import import Bounds, OsmLake, merge_pieces, parse_elements
 from app.data_import.provenance import USER_AGENT, source_record
 from app.data_import.species_names import by_scientific_name, canonical
@@ -128,6 +129,7 @@ def run(db: Session, state_code: str, payload: dict[str, Any], osm_payload: dict
     extra, extra_targets = _cdfw_lakes(db, state, cdfw_cache)
     targets.update(extra_targets)
     index = LakeIndex(osm_lakes + extra)
+    near = near_water(db, targets)
 
     summary = ImportSummary()
     rows = []
@@ -154,10 +156,11 @@ def run(db: Session, state_code: str, payload: dict[str, Any], osm_payload: dict
         except (TypeError, ValueError):
             summary.skipped["no coordinates"] += 1
             continue
-        lake = index.lookup(lat, lng)
+        lake = index.lookup(lat, lng, near)
         wb_id = targets.get(lake.osm_ref) if lake is not None else None
         if wb_id is None:
-            summary.skipped["not in a lake"] += 1
+            boxed = lake is None and index.lookup(lat, lng) is not None
+            summary.skipped["in a lake's box, off its water" if boxed else "not in a lake"] += 1
             continue
         rows.append({
             "waterbody_id": wb_id, "species_name": name, "source": "usgs_nas", "source_record_id": key,
