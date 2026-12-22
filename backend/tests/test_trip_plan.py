@@ -49,12 +49,41 @@ def test_forecast_text_keeps_only_the_day_asked():
     assert tp.forecast_text(_periods(0, 0), date(2026, 12, 25)) is None
 
 
-def test_a_place_we_dont_know_or_a_state_not_open_gets_no_plan(db_session):
+def test_a_place_we_dont_know_or_outside_the_states_gets_no_plan(db_session, monkeypatch):
     b = tp.gather(db_session, tp.TripRequest("qwertyuiop", DAY), periods_for=_periods)
     assert b.refusal == "place_not_found" and not b.facts
-    b = tp.gather(db_session, tp.TripRequest("Columbus, OH", DAY), periods_for=_periods)
+    monkeypatch.setattr(tp, "state_at", lambda lat, lng: (None, None))  # a point off the county map
+    b = tp.gather(db_session, tp.TripRequest("Nashville, TN", DAY), periods_for=_periods)
     assert b.refusal == "state_not_open"
-    assert "密歇根" in tp.refusal_text(b)
+    assert "50 个州和华盛顿特区" in tp.refusal_text(b)
+
+
+def test_every_state_is_open_with_its_time_zone_and_agency():
+    from app.knowledge import jurisdictions
+
+    assert set(tp.OPEN_STATES) == set(jurisdictions.STATE_NAMES) and len(tp.OPEN_STATES) == 51
+    for state in tp.OPEN_STATES:
+        assert state in tp._TZ and state in tp.STATE_AGENCY_ZH
+    assert tp.state_name_zh("WA") == "华盛顿州" and tp.state_name_zh("DC") == "华盛顿特区"
+    assert tp.state_name_zh("OH") == "俄亥俄州" and tp.state_name_zh("CA") == "加利福尼亚州"
+
+
+def test_split_states_take_the_county_time_zone():
+    assert str(tp.time_zone("IN", "Lake County", -87.4)) == "America/Chicago"
+    assert str(tp.time_zone("IN", "Marion County", -86.1)) in ("America/Indiana/Indianapolis", "America/New_York")
+    assert str(tp.time_zone("TN", "Knox County", -83.9)) == "America/New_York"
+    assert str(tp.time_zone("TN", "Davidson County", -86.8)) == "America/Chicago"
+    assert str(tp.time_zone("MI", "Gogebic County", -89.9)) in ("America/Menominee", "America/Chicago")
+    assert str(tp.time_zone("AZ", None, -112.0)) == "America/Phoenix"
+
+
+def test_towns_known_by_another_name_are_found():
+    assert tp.find_place("Boise, ID")[0] == "Boise City, ID"
+    assert tp.find_place("New Orleans, LA")[0] == "New Orleans, LA"
+    assert tp.find_place("Little Rock, AR")[0] == "Little Rock, AR"
+    assert tp.find_place("Saint Paul, MN")[0] == "St. Paul, MN"
+    assert tp.find_place("Washington, DC")[0] == "Washington, DC"
+    assert tp.find_place("near here, TX") is None
 
 
 def test_only_public_water_with_fish_is_offered_and_ice_is_left_to_the_dnr(db_session):

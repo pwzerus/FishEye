@@ -37,7 +37,10 @@ from app.knowledge.translations import table
 from app.models.waterbody import AccessPoint, State, Waterbody
 from app.services.reported_species import recent
 
-OPEN_STATES = ("CA", "TX", "GA", "MI", "NY", "PA", "FL", "NC", "WI")
+# Every state and DC since 2026-12-22 (the product owner: open it everywhere we can).
+# Nine have state agency data; the rest national data only (PAD-US, USGS NAS,
+# GBIF), so where nothing nearby qualifies the reply says so (no_water).
+OPEN_STATES = tuple(sorted(jurisdictions.STATE_NAMES))
 # "kids" was dropped 2026-12-18 (the product owner: children can go anywhere).
 OPTIONS = ("first_time", "shore_only")
 RADII_KM = (40.0, 80.0)
@@ -62,7 +65,42 @@ ICE_PAGES = {
     "PA": ("Pennsylvania Fish and Boat Commission", "https://www.pa.gov/agencies/fishandboat/fishing/basics/ice-fishing.html",
            "宾夕法尼亚州渔业和划船委员会"),
     "WI": ("Wisconsin DNR", "https://dnr.wisconsin.gov/Education/OutdoorSkills/IceSafety", "威斯康星州自然资源部"),
+    # Standing agency pages on ice safety, each opened and read 2026-12-22. States
+    # with only a dated news release or no page (AK, KS, KY, NM, NV, OR, SD, UT, VA,
+    # WV, WY) get the plain line that names the agency instead.
+    "CO": ("Colorado Parks and Wildlife", "https://cpw.state.co.us/activities/fishing/learn-fish/ice-fishing",
+           "科罗拉多州公园与野生动物局"),
+    "CT": ("CT DEEP", "https://portal.ct.gov/deep/outdoor-recreation/ice-safety", "康涅狄格州能源与环境保护部"),
+    "IA": ("Iowa DNR", "https://www.iowadnr.gov/things-do/fishing/fishing-tips-safety/ice-fishing", "爱荷华州自然资源部"),
+    "ID": ("Idaho Fish and Game", "https://idfg.idaho.gov/ice-fishing-safety", "爱达荷州渔猎部"),
+    "IL": ("Illinois DNR", "https://ifishillinois.org/Pages/Fishing/LearnToFish/IceFishing", "伊利诺伊州自然资源部"),
+    "IN": ("Indiana DNR", "https://www.in.gov/dnr/fish-and-wildlife/fishing/ice-fishing-safely/", "印第安纳州自然资源部"),
+    "MA": ("MassWildlife", "https://www.mass.gov/info-details/ice-strength-and-safety", "马萨诸塞州渔业和野生动物处"),
+    "MD": ("Maryland DNR", "https://dnr.maryland.gov/nrp/Pages/Ice-Dangers-and-Safety.aspx", "马里兰州自然资源部"),
+    "ME": ("Maine IF&W", "https://www.maine.gov/ifw/programs-resources/outdoor-safety/ice-safety-tips.html",
+           "缅因州内陆渔业和野生动物部"),
+    "MN": ("Minnesota DNR", "https://www.dnr.state.mn.us/safety/ice/index.html", "明尼苏达州自然资源部"),
+    "MO": ("Missouri Department of Conservation", "https://mdc.mo.gov/fishing/get-started-fishing/ice-fishing", "密苏里州保护部"),
+    "MT": ("Montana FWP", "https://fwp.mt.gov/fish/ice-fishing/safety", "蒙大拿州鱼类、野生动物和公园局"),
+    "ND": ("North Dakota Game and Fish", "https://gf.nd.gov/ice-safety", "北达科他州渔猎部"),
+    "NE": ("Nebraska Game and Parks", "https://outdoornebraska.gov/parks/park-faqs/safety/ice-safety/",
+           "内布拉斯加州渔猎和公园委员会"),
+    "NH": ("NH Fish and Game", "https://www.wildlife.nh.gov/get-outside/stay-safe-ice", "新罕布什尔州渔猎部"),
+    "NJ": ("NJ Fish & Wildlife", "https://dep.nj.gov/njfw/fishing/freshwater/ice-fishing/", "新泽西州鱼类和野生动物处"),
+    "OH": ("Ohio DNR", "https://ohiodnr.gov/discover-and-learn/safety-conservation/recreational-safety/ice-fishing-safety",
+           "俄亥俄州自然资源部"),
+    "RI": ("Rhode Island State Parks", "https://riparks.ri.gov/activities-programs/outdoor-safety-tips/winter-safety-tips",
+           "罗德岛州立公园"),
+    "VT": ("Vermont Fish & Wildlife", "https://www.vtfishandwildlife.com/vermonts-ice-fishing-opportunities/ice-fishing-basics",
+           "佛蒙特州鱼类和野生动物部"),
+    "WA": ("WDFW", "https://wdfw.wa.gov/fishing/basics/ice-fishing", "华盛顿州鱼类和野生动物部"),
 }
+# Where lakes may freeze: these states December to March, and anywhere this far
+# north December to February. The line links the state's ice page where it has one.
+ICE_COLD_STATES = frozenset({"AK", "ME", "NH", "VT", "MN", "ND", "SD", "MT", "WY", "MI", "NY", "PA", "WI",
+                             "CO", "ID", "UT"})
+ICE_LATITUDE = 39.0
+ICE_LEAD = "Lakes may be iced over. FishEye can't tell whether ice is safe:"
 PADUS_URL = "https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview"
 NWS = "https://api.weather.gov"
 BACKEND = Path(__file__).resolve().parents[2]
@@ -72,10 +110,19 @@ BACKEND = Path(__file__).resolve().parents[2]
 FAMILY_FILE = BACKEND / "app" / "data" / "mi_family_fishing.json"
 FISH_NAMES_FILE = BACKEND / "app" / "data" / "fish_names_zh.json"
 FISH_NAMES_TS = BACKEND.parent / "frontend" / "src" / "i18n" / "names.ts"
-_TZ = {"CA": "America/Los_Angeles", "TX": "America/Chicago", "GA": "America/New_York", "MI": "America/Detroit",
-       "NY": "America/New_York", "PA": "America/New_York", "FL": "America/New_York", "NC": "America/New_York",
-       "WI": "America/Chicago"}
-_MI_CENTRAL = {"Gogebic County", "Iron County", "Dickinson County", "Menominee County"}
+# Each state's main time zone; counties in another zone are in COUNTY_TZ_FILE.
+_TZ = {
+    **dict.fromkeys(("CT", "DC", "DE", "FL", "GA", "IN", "KY", "MA", "MD", "ME", "MI", "NC", "NH", "NJ", "NY", "OH",
+                     "PA", "RI", "SC", "VA", "VT", "WV"), "America/New_York"),
+    **dict.fromkeys(("AL", "AR", "IA", "IL", "KS", "LA", "MN", "MO", "MS", "ND", "NE", "OK", "SD", "TN", "TX", "WI"),
+                    "America/Chicago"),
+    **dict.fromkeys(("CO", "ID", "MT", "NM", "UT", "WY"), "America/Denver"),
+    **dict.fromkeys(("CA", "NV", "OR", "WA"), "America/Los_Angeles"),
+    "AZ": "America/Phoenix", "AK": "America/Anchorage", "HI": "Pacific/Honolulu",
+}
+# {county FIPS: [state, county, zone]} for the counties of split states, as the
+# National Weather Service's /points answered for a point inside each (2026-12-22).
+COUNTY_TZ_FILE = BACKEND / "app" / "data" / "county_tz.json"
 
 
 @dataclass(frozen=True)
@@ -160,9 +207,18 @@ def state_at(lat: float, lng: float) -> tuple[str | None, str | None]:
     return (c.state, c.name) if c else (None, None)
 
 
+@lru_cache(maxsize=1)
+def _county_tz() -> dict[tuple[str, str], str]:
+    if not COUNTY_TZ_FILE.exists():
+        return {}
+    rows = json.loads(COUNTY_TZ_FILE.read_text(encoding="utf-8"))
+    return {(st, name): tz for st, name, tz in rows.values()}
+
+
 def time_zone(state: str, county: str | None, lng: float) -> ZoneInfo:
-    if state == "MI" and county in _MI_CENTRAL:
-        return ZoneInfo("America/Menominee")
+    tz = _county_tz().get((state, county or ""))
+    if tz:
+        return ZoneInfo(tz)
     if state == "TX" and lng < -104.9:
         return ZoneInfo("America/Denver")
     if state == "FL" and lng < -85.0:
@@ -334,6 +390,36 @@ _AGENCY_ZH = {
     "North Carolina WRC": "北卡罗来纳州野生动物资源委员会",
     "Wisconsin DNR": "威斯康星州自然资源部",
 }
+# Each state's fish and wildlife agency in Chinese, for the plan's lines.
+STATE_AGENCY_ZH = {
+    "AK": "阿拉斯加州渔猎部", "AL": "阿拉巴马州保护和自然资源部", "AR": "阿肯色州渔猎委员会",
+    "AZ": "亚利桑那州渔猎部", "CA": "加利福尼亚州鱼类与野生动物局", "CO": "科罗拉多州公园与野生动物局",
+    "CT": "康涅狄格州能源与环境保护部", "DC": "华盛顿特区能源与环境部", "DE": "特拉华州自然资源与环境管理部",
+    "FL": "佛罗里达州鱼类和野生动物保护委员会", "GA": "佐治亚州自然资源部", "HI": "夏威夷州水产资源处",
+    "IA": "爱荷华州自然资源部", "ID": "爱达荷州渔猎部", "IL": "伊利诺伊州自然资源部",
+    "IN": "印第安纳州自然资源部", "KS": "堪萨斯州野生动物与公园部", "KY": "肯塔基州鱼类和野生动物资源部",
+    "LA": "路易斯安那州野生动物和渔业部", "MA": "马萨诸塞州渔业和野生动物处", "MD": "马里兰州自然资源部",
+    "ME": "缅因州内陆渔业和野生动物部", "MI": "密歇根州自然资源部", "MN": "明尼苏达州自然资源部",
+    "MO": "密苏里州保护部", "MS": "密西西比州野生动物、渔业和公园部", "MT": "蒙大拿州鱼类、野生动物和公园局",
+    "NC": "北卡罗来纳州野生动物资源委员会", "ND": "北达科他州渔猎部", "NE": "内布拉斯加州渔猎和公园委员会",
+    "NH": "新罕布什尔州渔猎部", "NJ": "新泽西州鱼类和野生动物处", "NM": "新墨西哥州野生动物部",
+    "NV": "内华达州野生动物部", "NY": "纽约州环境保护部", "OH": "俄亥俄州自然资源部野生动物处",
+    "OK": "俄克拉荷马州野生动物保护部", "OR": "俄勒冈州鱼类和野生动物部", "PA": "宾夕法尼亚州渔业和划船委员会",
+    "RI": "罗德岛州环境管理部", "SC": "南卡罗来纳州自然资源部", "SD": "南达科他州渔猎和公园部",
+    "TN": "田纳西州野生动物资源局", "TX": "得克萨斯州公园与野生动物部", "UT": "犹他州野生动物资源处",
+    "VA": "弗吉尼亚州野生动物资源部", "VT": "佛蒙特州鱼类和野生动物部", "WA": "华盛顿州鱼类和野生动物部",
+    "WI": "威斯康星州自然资源部", "WV": "西弗吉尼亚州自然资源处", "WY": "怀俄明州渔猎部",
+}
+
+
+def state_name_zh(state: str) -> str:
+    """"密歇根州", "华盛顿州", "华盛顿特区"."""
+    if state == "CA":
+        return "加利福尼亚州"
+    name = jurisdictions.ZH_STATE_NAMES.get(state, state)
+    return name if name.endswith(("州", "特区")) else name + "州"
+
+
 # The site's own words for access types (frontend/src/i18n/zh.ts, accessTypes).
 ACCESS_ZH = {"bank": "岸边", "pier": "钓鱼栈桥", "boat_ramp": "下水坡道", "park": "公园"}
 
@@ -587,12 +673,9 @@ def gather(db: Session, req: TripRequest, *,
         return b
     zh = zh_fish_names()
     j = jurisdictions.get(state)
-    state_zh = jurisdictions.ZH_STATE_NAMES.get(state, state) + "州" if state != "CA" else "加利福尼亚州"
+    state_zh = state_name_zh(state)
     agency = j.agency_label if j else "the state agency"
-    agency_zh = {"TX": "得克萨斯州公园与野生动物部", "GA": "佐治亚州自然资源部", "MI": "密歇根州自然资源部",
-                 "CA": "加利福尼亚州鱼类与野生动物局", "NY": "纽约州环境保护部", "PA": "宾夕法尼亚州渔业和划船委员会",
-                 "FL": "佛罗里达州鱼类和野生动物保护委员会", "NC": "北卡罗来纳州野生动物资源委员会",
-                 "WI": "威斯康星州自然资源部"}.get(state, "州渔业部门")
+    agency_zh = STATE_AGENCY_ZH.get(state, "州渔业部门")
 
     def cn(name: str) -> str:
         return zh.get(slugify(name)) or name
@@ -783,12 +866,19 @@ def gather(db: Session, req: TripRequest, *,
             b.say("rules", f"{j.name} bait rule: {rule}", _zh("bait_rules", f"{state}#{i}"), j.agency_label, url)
 
     # ---- safety
-    if state in ICE_PAGES and req.day.month in (12, 1, 2, 3):
+    month = req.day.month
+    if (month in (12, 1, 2, 3) and state in ICE_COLD_STATES) or (
+            month in (12, 1, 2) and top.latitude >= ICE_LATITUDE):
         b.ice = True
-        ice_agency, ice_url, ice_zh = ICE_PAGES[state]
-        b.say("safety", f"Lakes may be iced over. FishEye can't tell whether ice is safe: see {ice_agency}'s ice page.",
-              f"湖面可能结冰。冰面是否安全，FishEye 无法判断，请看{ice_zh}的冰钓安全页面。",
-              ice_agency, ice_url)
+        if state in ICE_PAGES:
+            ice_agency, ice_url, ice_zh = ICE_PAGES[state]
+            b.say("safety", f"{ICE_LEAD} see {ice_agency}'s ice page.",
+                  f"湖面可能结冰。冰面是否安全，FishEye 无法判断，请看{ice_zh}的冰钓安全页面。",
+                  ice_agency, ice_url)
+        else:
+            b.say("safety", f"{ICE_LEAD} ask {agency} or the park before you step on it.",
+                  f"湖面可能结冰。冰面是否安全，FishEye 无法判断，上冰前请先问{agency_zh}或当地公园。",
+                  "FishEye safety note")
     lows = [p["temperature"] for p in periods if not p.get("isDaytime")
             and datetime.fromisoformat(p["startTime"]).date() == req.day] if text else []
     if lows and min(lows) <= 40:
@@ -1017,7 +1107,8 @@ def check(b: Bundle, text: str, whole: bool = False) -> dict[str, Any]:
     out["named_passed_over"] = [n for n in b.passed_over if n.lower() in low and n.lower() not in fact_low and
                                 not any(n.lower() in s["name"].lower() for s in b.spots)]
     if b.ice:
-        ice_id = next((f.id for f in b.facts if f.url in {page for _, page, _ in ICE_PAGES.values()}), None)
+        pages = {page for _, page, _ in ICE_PAGES.values()}
+        ice_id = next((f.id for f in b.facts if f.url in pages or f.text.startswith(ICE_LEAD)), None)
         out["ice_fact_cited"] = ice_id in used if whole else None
         # A size on a line about ice (a bait's length is fine).
         out["ice_thickness"] = [m.group(0) for line in text.splitlines() if re.search(r"冰|\bice\b", line, re.I)
@@ -1043,8 +1134,8 @@ def refusal_text(b: Bundle) -> str:
         return "没找到这个地点。请输入 5 位 ZIP 邮编，或“城市, 州”（如 Lansing, MI）。" if zh else \
             "We couldn't find that place. Enter a 5-digit ZIP code or a town and state (Lansing, MI)."
     if b.refusal == "state_not_open":
-        return "出行规划目前只开放加州、得州、佐治亚州和密歇根州。" if zh else \
-            "Trip plans are open in California, Texas, Georgia and Michigan for now."
+        return f"出行规划覆盖美国 50 个州和华盛顿特区，{b.place_label or '这个地点'}不在范围内。" if zh else \
+            f"Trip plans cover the 50 US states and Washington, DC. {b.place_label or 'This place'} isn't in any of them."
     return (f"{b.place_label} 周边 {RADII_KM[-1]:.0f} 公里内，没有找到确认对公众开放、又有鱼类记录的水域。" if zh else
             f"Within {RADII_KM[-1]:.0f} km of {b.place_label} we found no water that is confirmed open to the public "
             "and has fish on record.")

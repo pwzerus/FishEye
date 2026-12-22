@@ -1055,7 +1055,7 @@ const es: Messages = {
     sourcesNote: "Toca un número para ver su fuente",
     again: "Cambiar el plan",
     placeNotFound: "No encontramos ese lugar. Escribe un código postal de 5 dígitos o una ciudad y estado (Lansing, MI).",
-    stateNotOpen: "Por ahora, los planes de pesca solo están disponibles en California, Texas, Georgia, Michigan, Nueva York, Pensilvania, Florida, Carolina del Norte y Wisconsin.",
+    stateNotOpen: "Los planes de pesca cubren los 50 estados de EE. UU. y Washington D. C. Este lugar no está en ninguno de ellos.",
     noWater: (place: string) => `A menos de 80 km de ${place} no encontramos aguas con acceso público confirmado y peces registrados.`,
     headings: {
       where: "Dónde pescar",

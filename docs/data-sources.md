@@ -619,8 +619,18 @@ is from 2015 on, so none was dropped.
 
 Trip planner reach after this import (lakes with a public basis and species,
 local count): the nine open states have 33 (FL) to 484 (CA); states with only
-national data have 0 (ME, RI) to 74 (CO). The planner stays open in the nine
-states.
+national data have 0 (ME, RI) to 74 (CO). On 2026-12-22 the planner opened in
+every state and DC (the product owner: open it everywhere we can). With one
+town per state tried, 42 got a plan; near Little Rock, Honolulu, Bangor,
+Columbia (MO), Jackson (MS), Fargo, Providence, Spokane and Casper nothing
+qualified, so the reply says no public water with fish on record was found. In
+those states most public water has no species record yet: state stocking or
+survey data is what would fill them.
+
+Time zones for split states come from the National Weather Service (public
+domain): `/points` asked once for a point inside each county of AK, AZ, FL, ID,
+IN, KS, KY, MI, ND, NE, NV, OR, SD, TN and TX, saved as
+`backend/app/data/county_tz.json`.
 
 ## Rules: who sets them, and their pages
 

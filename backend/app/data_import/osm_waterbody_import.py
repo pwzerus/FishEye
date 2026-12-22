@@ -364,7 +364,8 @@ def parse_elements(
             if not untyped and water_type not in {"lake", "reservoir", "pond"}:
                 skip("other_water")
                 continue
-            name = tags.get("name", "").strip()
+            # A few mappers type underscores for spaces ("Veterans_Lake").
+            name = " ".join(tags.get("name", "").replace("_", " ").split())
             if not name:
                 skip("unnamed_lake")
                 continue

@@ -1062,7 +1062,7 @@ const ko: Messages = {
     sourcesNote: "숫자를 누르면 출처를 볼 수 있어요",
     again: "조건 바꾸기",
     placeNotFound: "그 장소를 찾지 못했어요. 5자리 ZIP 코드나 \"도시, 주\"(예: Lansing, MI)를 입력해 주세요.",
-    stateNotOpen: "출조 계획은 지금은 캘리포니아, 텍사스, 조지아, 미시간, 뉴욕, 펜실베이니아, 플로리다, 노스캐롤라이나, 위스콘신주에서만 이용할 수 있어요.",
+    stateNotOpen: "출조 계획은 미국 50개 주와 워싱턴 D.C.에서 이용할 수 있어요. 이 장소는 범위 밖이에요.",
     noWater: (place: string) => `${place} 주변 80km 안에서 공공 이용이 확인되고 물고기 기록이 있는 수역을 찾지 못했어요.`,
     headings: {
       where: "추천 수역",

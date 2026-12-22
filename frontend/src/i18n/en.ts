@@ -1075,7 +1075,7 @@ const en = {
     sourcesNote: "Tap a number to see its source",
     again: "Change the trip",
     placeNotFound: "We couldn't find that place. Enter a 5-digit ZIP code or a town and state (Lansing, MI).",
-    stateNotOpen: "Trip plans are open in California, Texas, Georgia, Michigan, New York, Pennsylvania, Florida, North Carolina and Wisconsin for now.",
+    stateNotOpen: "Trip plans cover the 50 US states and Washington, DC. This place isn't in any of them.",
     noWater: (place: string) => `Within 80 km of ${place} we found no water that is confirmed open to the public and has fish on record.`,
     headings: {
       where: "Where to fish",

@@ -233,6 +233,12 @@ def _state_code(text: str) -> str | None:
     return None
 
 
+# Towns everyone calls by another name than the Census list does.
+_TOWN_ALIASES = {("boise", "ID"): "Boise City", ("ventura", "CA"): "San Buenaventura"}
+# The Census place list has no row for Washington, DC: its internal point.
+_DC = ("Washington, DC", 38.9047, -77.0163)
+
+
 def _local_place(question: str) -> _Local | None:
     zip_code = _ZIP.search(question)
     if zip_code:
@@ -248,11 +254,17 @@ def _local_place(question: str) -> _Local | None:
         # "where to fish in Austin, TX" tries "to fish in Austin" ... "Austin".
         for start in range(len(words)):
             name = " ".join(words[start:])
-            if words[start].lower() in _NOT_A_PLACE:
+            # A lone common word ("near here, TX") is not a town; "New Orleans" and
+            # "Little Rock" are, so longer runs are tried whatever word they start with.
+            if words[start].lower() in _NOT_A_PLACE and start == len(words) - 1:
                 continue
             want = place_suggest.plain(name)
-            for p in place_suggest.suggest(name, state=code, limit=10):
-                if p.kind != "zip" and want in (place_suggest.plain(p.name), place_suggest.shortened(place_suggest.plain(p.name))):
+            if code == "DC" and want in ("washington", "washington dc", "dc"):
+                return _Local(_DC[0], _DC[1], _DC[2], f"{name}, {m.group(2)}", town=name)
+            alias = _TOWN_ALIASES.get((want, code))
+            wants = {want, place_suggest.shortened(want)} | ({place_suggest.plain(alias)} if alias else set())
+            for p in place_suggest.suggest(alias or name, state=code, limit=10):
+                if p.kind != "zip" and wants & {place_suggest.plain(p.name), place_suggest.shortened(place_suggest.plain(p.name))}:
                     return _Local(p.label, p.latitude, p.longitude, f"{name}, {m.group(2)}", town=name)
     return None
 

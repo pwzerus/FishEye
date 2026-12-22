@@ -1040,7 +1040,7 @@ const zh: Messages = {
     sourcesNote: "点句子后面的数字可以看来源",
     again: "换个条件",
     placeNotFound: "没找到这个地点。请输入 5 位 ZIP 邮编，或“城市, 州”（如 Lansing, MI）。",
-    stateNotOpen: "出行规划目前开放加州、得州、佐治亚州、密歇根州、纽约州、宾夕法尼亚州、佛罗里达州、北卡罗来纳州和威斯康星州。",
+    stateNotOpen: "出行规划覆盖美国 50 个州和华盛顿特区，这个地点不在范围内。",
     noWater: (place: string) => `${place} 周边 80 公里内，没有找到确认对公众开放、又有鱼类记录的水域。`,
     headings: {
       where: "推荐水域",
