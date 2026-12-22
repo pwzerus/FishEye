@@ -125,6 +125,9 @@ Terms read on 2026-10-26. Not legal advice; re-read before each bulk import.
   restricted (mostly wilderness, which needs permits); GA 237 + 33; TX 358 + 71.
   Re-fetched and imported 2026-10-27 for the new lakes: CA 1,477 + 1,926;
   GA 299 + 50; TX 443 + 106.
+- Imported 2026-12-21 for the 41 states and DC that had none (all but CA,
+  GA, TX and the six agency states): 10,782 lakes open, 8,294 restricted.
+  Log kept locally in `F:/tmp/national/run.log`.
 
 ## Near the water
 
@@ -433,6 +436,10 @@ every coastal state, Alaska and Hawaii included, on the map (ADR 0062).
   records (like GBIF), each linking to its NAS specimen page.
 - Imported 2026-10-26: 5,694 California fish records read; 1,167 in 313 lakes.
   Re-run 2026-10-27: 1,166 in 315 lakes.
+- Imported 2026-12-21 for every other state and DC (`usgs_nas_import --state
+  XX --fetch`), TX and GA included: 41 states and DC put 90,074 records on
+  5,669 lakes; TX 4,154 on 260 lakes, GA 1,463 on 55. Most are older than
+  2015, so they are stored but not shown (below).
 
 ### State records and ShareLunker — RESTRICTED (facts + link)
 
@@ -595,6 +602,25 @@ from data.ohio.gov, which refuses scripts), Colorado, Washington, Missouri
 
 Unchanged (ADR 0012): CC0 and CC BY records only in a commercial build
 (`GBIF_EXCLUDE_NONCOMMERCIAL`).
+
+Only records from 2015 on, since 2026-12-21. The owner: "2015年之前的记录都不看了，
+我们关注新的". `REPORTED_SINCE_YEAR` in `app/services/reported_species.py`
+drops older and undated GBIF and NAS records from the lake panel, the map's
+species counts, recommendations, Ask's lake facts and the trip planner, and
+the GBIF importer now fetches only 2015 on. Agency stocking and survey
+records are not affected.
+
+Imported 2026-12-21 for 41 states and DC (lake boxes from each state's OSM
+lakes where the importer has no fixed box; AK added): 38,820 records saved on
+5,127 lakes before the licence filter, of which 29,067 are CC BY-NC and are
+left out of a commercial build. In Minnesota, MARIS (state agency survey data)
+is left out while the state's agency data is on hold; no MARIS record there
+is from 2015 on, so none was dropped.
+
+Trip planner reach after this import (lakes with a public basis and species,
+local count): the nine open states have 33 (FL) to 484 (CA); states with only
+national data have 0 (ME, RI) to 74 (CO). The planner stays open in the nine
+states.
 
 ## Rules: who sets them, and their pages
 
