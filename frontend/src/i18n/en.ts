@@ -1077,6 +1077,11 @@ const en = {
     placeNotFound: "We couldn't find that place. Enter a 5-digit ZIP code or a town and state (Lansing, MI).",
     stateNotOpen: "Trip plans cover the 50 US states and Washington, DC. This place isn't in any of them.",
     noWater: (place: string) => `Within 80 km of ${place} we found no water that is confirmed open to the public and has fish on record.`,
+    nearbyTitle: "Public water nearby with no fish on record",
+    nearbyNote: "We don't know what fish live here or whether fishing is allowed.",
+    nearbyAgency: (agency: string) => `${agency} lists a public access site here`,
+    nearbyOpen: "Open to the public",
+    nearbyKm: (km: number) => `${km} km`,
     headings: {
       where: "Where to fish",
       when: "Time and weather",

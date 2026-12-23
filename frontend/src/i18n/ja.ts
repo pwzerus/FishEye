@@ -1063,6 +1063,11 @@ const ja: Messages = {
     placeNotFound: "その場所が見つかりませんでした。5桁のZIPコード、または「町名, 州」（例：Lansing, MI）を入力してください。",
     stateNotOpen: "釣行プランは全米50州とワシントンD.C.で使えます。この場所は対象外です。",
     noWater: (place: string) => `${place}から80 km以内に、一般開放が確認され、魚の記録もある水域は見つかりませんでした。`,
+    nearbyTitle: "近くの一般開放された水域（魚の記録なし）",
+    nearbyNote: "どんな魚がいるか、釣りができるかは分かりません。",
+    nearbyAgency: (agency: string) => `${agency}が公共のアクセス地点を掲載`,
+    nearbyOpen: "一般開放",
+    nearbyKm: (km: number) => `${km} km`,
     headings: {
       where: "おすすめの水域",
       when: "釣りの時間と天気",

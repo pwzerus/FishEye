@@ -1042,6 +1042,11 @@ const zh: Messages = {
     placeNotFound: "没找到这个地点。请输入 5 位 ZIP 邮编，或“城市, 州”（如 Lansing, MI）。",
     stateNotOpen: "出行规划覆盖美国 50 个州和华盛顿特区，这个地点不在范围内。",
     noWater: (place: string) => `${place} 周边 80 公里内，没有找到确认对公众开放、又有鱼类记录的水域。`,
+    nearbyTitle: "附近有公共入口、但没有鱼类记录的水域",
+    nearbyNote: "我们不知道这些水域里有什么鱼，也不确定是否允许钓鱼。",
+    nearbyAgency: (agency: string) => `${agency}列有公共入口`,
+    nearbyOpen: "公共土地",
+    nearbyKm: (km: number) => `${km} 公里`,
     headings: {
       where: "推荐水域",
       when: "钓鱼时间和天气",

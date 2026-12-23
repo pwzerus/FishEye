@@ -31,6 +31,14 @@ class TripPlanAllowanceOut(BaseModel):
     plus: bool = False
 
 
+class TripPlanNearbyOut(BaseModel):
+    name: str
+    km: float
+    basis: str  # agency (an agency lists an access site) | open (public land)
+    agency: str | None = None
+    agency_zh: str | None = None
+
+
 class TripPlanResponse(BaseModel):
     # place_not_found | state_not_open | no_water, with no plan
     refusal: str | None = None
@@ -38,4 +46,6 @@ class TripPlanResponse(BaseModel):
     why: str | None = None  # the AI paragraph, with [F#] tags; None if it couldn't be had
     sections: list[TripPlanSectionOut] = []
     facts: list[TripPlanFactOut] = []
+    # With no_water: public water nearby with no fish on record.
+    nearby: list[TripPlanNearbyOut] = []
     allowance: TripPlanAllowanceOut

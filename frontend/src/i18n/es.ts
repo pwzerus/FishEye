@@ -1057,6 +1057,11 @@ const es: Messages = {
     placeNotFound: "No encontramos ese lugar. Escribe un código postal de 5 dígitos o una ciudad y estado (Lansing, MI).",
     stateNotOpen: "Los planes de pesca cubren los 50 estados de EE. UU. y Washington D. C. Este lugar no está en ninguno de ellos.",
     noWater: (place: string) => `A menos de 80 km de ${place} no encontramos aguas con acceso público confirmado y peces registrados.`,
+    nearbyTitle: "Aguas públicas cercanas sin peces registrados",
+    nearbyNote: "No sabemos qué peces hay ni si se permite pescar.",
+    nearbyAgency: (agency: string) => `${agency} registra un acceso público aquí`,
+    nearbyOpen: "Abierto al público",
+    nearbyKm: (km: number) => `${km} km`,
     headings: {
       where: "Dónde pescar",
       when: "Hora y clima",

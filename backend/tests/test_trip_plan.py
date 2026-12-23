@@ -238,3 +238,30 @@ def test_opening_hours_in_chinese():
     assert tp._hours_zh("4:00 am - 11:00 pm") == "凌晨 4:00至晚上 11:00"
     assert tp._hours_zh("24 hours a day, 7 days a week") == "全天开放"
     assert tp._hours_zh("South (8 a.m. to sunset) - Boat Launch (5 a.m. or 8 a.m. to sunset)") is None
+
+
+def test_with_no_plan_public_water_without_fish_is_listed_but_not_show_ponds(monkeypatch):
+    from types import SimpleNamespace as NS
+
+    def lake(name, lat, land="open", land_name="City Park", manager="City Land", km2=0.1, aps=(), status="open", fish=False):
+        return NS(id=hash(name), name=name, latitude=lat, longitude=-84.5, public_access_status=status,
+                  public_land=land, public_land_name=land_name, public_land_manager=manager, extent_km2=km2,
+                  access_points=[NS(public_status="confirmed_public", osm_ref=None) for _ in aps], _fish=fish)
+
+    monkeypatch.setattr(tp, "_species", lambda wb: ({"Bluegill": object()} if wb._fish else {}, {}))
+    lakes = [
+        lake("Near Pond", 42.69),
+        lake("Ramp Lake", 42.90, land=None, land_name=None, manager=None, aps=[1]),
+        lake("Koi Pond", 42.681),                                  # kept for looks
+        lake("Club Lake", 42.682, land_name="Honolulu Country Club"),
+        lake("Private Lake", 42.683, manager="Private"),
+        lake("Tiny Pond", 42.684, km2=0.005),                      # too small without an agency site
+        lake("Fish Lake", 42.685, fish=True),                      # has fish: belongs in a plan, not here
+        lake("Shut Lake", 42.686, status="closed"),
+        lake("Mirror Pool", 43.10, manager="State Fish and Wildlife"),  # a wildlife agency's water stays
+        lake("Far Lake", 43.20),
+    ]
+    got = tp.nearby_without_fish("MI", lakes, 42.68, -84.5)
+    assert [n["name"] for n in got] == ["Ramp Lake", "Near Pond", "Mirror Pool"]
+    assert got[0]["basis"] == "agency" and got[0]["agency_zh"] == "密歇根州自然资源部"
+    assert got[1]["basis"] == "open" and "agency" not in got[1]

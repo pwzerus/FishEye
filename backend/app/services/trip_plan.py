@@ -155,6 +155,8 @@ class Bundle:
     refusal: str | None = None
     # Lakes near the place that were NOT offered (not public, or no fish on record).
     passed_over: list[str] = field(default_factory=list)
+    # With no_water: public water nearby with no fish on record (nearby_without_fish).
+    nearby: list[dict[str, Any]] = field(default_factory=list)
     ice: bool = False
     license_age: int | None = None
     # The plan's lines, written by FishEye: {"sec", "en", "zh", "ids"}.
@@ -477,6 +479,51 @@ def candidates(db: Session, state: str, lat: float, lng: float, radius_km: float
     return [w for w in db.scalars(stmt).unique() if km(lat, lng, w.latitude, w.longitude) <= radius_km]
 
 
+# Water offered only when no plan can be made: public, but with no fish on record.
+# These names and lands are mostly ponds kept for looks, clubs and the like.
+_SHOW_POND = re.compile(
+    r"\b(koi|mirror|reflect\w*|fountain|ornamental|swim\w*|splash|wading|golf|cemetery|fire|hatchery|zoo|"
+    r"garden|tank|cistern|pool|brook|creek|river|stream)\b", re.I)
+_CLOSED_LAND = re.compile(
+    r"\b(golf|country club|club|botanical|garden|arboretum|cemetery|zoo|hatchery|high school|elementary|"
+    r"middle school|college|university|campus|airport|treatment|landfill)\b", re.I)
+NEARBY_MIN_KM2 = 0.02  # about 5 acres of bounding box
+MAX_NEARBY = 3
+
+
+def nearby_without_fish(state: str, lakes: list[Waterbody], lat: float, lng: float) -> list[dict[str, Any]]:
+    """Up to three named public waters near the place with no fish on record,
+    those with an agency's access site first, then the nearest."""
+    j = jurisdictions.get(state)
+    out = []
+    for wb in lakes:
+        name = wb.name or ""
+        if (not name or wb.public_access_status in ("closed", "likely_private") or NOT_FOR_FISHING.search(name)
+                or any(_species(wb))):
+            continue
+        aps = [ap for ap in wb.access_points if ap.public_status == "confirmed_public"]
+        wildlife = "Fish and Wildlife" in (wb.public_land_manager or "")
+        if not aps:
+            if wb.public_land != "open" and wb.public_access_status != "open":
+                continue
+            if (wb.public_land_manager == "Private" or _CLOSED_LAND.search(wb.public_land_name or "")
+                    or (wb.extent_km2 or 0) < NEARBY_MIN_KM2):
+                continue
+        if _SHOW_POND.search(name) and not (aps or wildlife):
+            continue
+        item: dict[str, Any] = {"id": wb.id, "name": name, "km": round(km(lat, lng, wb.latitude, wb.longitude), 1),
+                                "basis": "agency" if aps else "open"}
+        if aps:
+            agency = _agency(aps[0], state)[0]
+            if agency == "State agency records":
+                item["agency"], item["agency_zh"] = (j.agency_label if j else agency), STATE_AGENCY_ZH.get(state, "州政府机构")
+            else:
+                item["agency"], item["agency_zh"] = agency, _AGENCY_ZH.get(agency, agency)
+        out.append(item)
+    out.sort(key=lambda x: (x["basis"] != "agency", x["km"]))
+    return out[:MAX_NEARBY]
+
+
 def rank(req: TripRequest, state: str, lakes: list[Waterbody], lat: float, lng: float,
          family: dict[str, dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
     """The lakes worth offering, best first, and the names of those passed over."""
@@ -663,13 +710,16 @@ def gather(db: Session, req: TripRequest, *,
     family = _family_sites() if state == "MI" else {}
     picked: list[dict[str, Any]] = []
     passed: list[str] = []
+    lakes: list[Waterbody] = []
     for radius in RADII_KM:
-        picked, passed = rank(req, state, candidates(db, state, lat, lng, radius), lat, lng, family)
+        lakes = candidates(db, state, lat, lng, radius)
+        picked, passed = rank(req, state, lakes, lat, lng, family)
         if len(picked) >= 2:
             break
     b.passed_over = sorted({n for n in passed if n and len(n) >= 6} - {s["wb"].name for s in picked})
     if not picked:
         b.refusal = "no_water"
+        b.nearby = nearby_without_fish(state, lakes, lat, lng)
         return b
     zh = zh_fish_names()
     j = jurisdictions.get(state)

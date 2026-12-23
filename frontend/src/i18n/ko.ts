@@ -1064,6 +1064,11 @@ const ko: Messages = {
     placeNotFound: "그 장소를 찾지 못했어요. 5자리 ZIP 코드나 \"도시, 주\"(예: Lansing, MI)를 입력해 주세요.",
     stateNotOpen: "출조 계획은 미국 50개 주와 워싱턴 D.C.에서 이용할 수 있어요. 이 장소는 범위 밖이에요.",
     noWater: (place: string) => `${place} 주변 80km 안에서 공공 이용이 확인되고 물고기 기록이 있는 수역을 찾지 못했어요.`,
+    nearbyTitle: "주변 공공 수역 (물고기 기록 없음)",
+    nearbyNote: "어떤 물고기가 있는지, 낚시가 허용되는지는 알 수 없어요.",
+    nearbyAgency: (agency: string) => `${agency}에 공공 진입로가 등록됨`,
+    nearbyOpen: "공공 개방",
+    nearbyKm: (km: number) => `${km}km`,
     headings: {
       where: "추천 수역",
       when: "낚시 시간과 날씨",

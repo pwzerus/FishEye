@@ -24,6 +24,7 @@ from app.models.community import User
 from app.schemas.trip_plan import (
     TripPlanAllowanceOut,
     TripPlanFactOut,
+    TripPlanNearbyOut,
     TripPlanRequest,
     TripPlanResponse,
     TripPlanSectionOut,
@@ -70,7 +71,8 @@ def make_plan(payload: TripPlanRequest, db: Session = Depends(get_db),
 
     b = tp.gather(db, req)
     if b.refusal:
-        return TripPlanResponse(refusal=b.refusal, place_label=b.place_label, allowance=_allowance(db, user))
+        return TripPlanResponse(refusal=b.refusal, place_label=b.place_label,
+                                nearby=[TripPlanNearbyOut(**n) for n in b.nearby], allowance=_allowance(db, user))
     if not trip_quota.reserve(db, user):
         raise HTTPException(status_code=429, detail=USED_TODAY)
 

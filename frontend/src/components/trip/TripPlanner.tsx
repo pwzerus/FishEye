@@ -196,13 +196,31 @@ export function TripPlanner({ fish, pagePath }: { fish: TripFish[]; pagePath: st
       {plan && (
         <div ref={planRef} className="trip-plan reveal" aria-live="polite">
           {plan.refusal ? (
-            <p className="trip-refusal">
-              {plan.refusal === "place_not_found"
-                ? t.placeNotFound
-                : plan.refusal === "state_not_open"
-                  ? t.stateNotOpen
-                  : t.noWater(plan.place_label ?? place)}
-            </p>
+            <>
+              <p className="trip-refusal">
+                {plan.refusal === "place_not_found"
+                  ? t.placeNotFound
+                  : plan.refusal === "state_not_open"
+                    ? t.stateNotOpen
+                    : t.noWater(plan.place_label ?? place)}
+              </p>
+              {plan.refusal === "no_water" && plan.nearby && plan.nearby.length > 0 && (
+                <section className="trip-section trip-nearby">
+                  <h2>{t.nearbyTitle}</h2>
+                  <p className="trip-nearby-note">{t.nearbyNote}</p>
+                  <ul>
+                    {plan.nearby.map((n) => (
+                      <li key={n.name + n.km}>
+                        <strong>{n.name}</strong> · {t.nearbyKm(n.km)} ·{" "}
+                        {n.basis === "agency"
+                          ? t.nearbyAgency((locale.startsWith("zh") ? n.agency_zh : n.agency) ?? "")
+                          : t.nearbyOpen}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
           ) : (
             <>
               {plan.why && (

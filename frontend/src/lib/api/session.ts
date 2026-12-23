@@ -121,7 +121,16 @@ export interface TripPlanResponse {
   why: string | null;
   sections: { key: "where" | "when" | "gear" | "rules" | "safety" | "missing"; items: string[] }[];
   facts: { id: string; source: string; url: string | null }[];
+  /** With no_water: public water nearby with no fish on record. */
+  nearby?: TripPlanNearby[];
   allowance: TripPlanAllowance;
+}
+export interface TripPlanNearby {
+  name: string;
+  km: number;
+  basis: "agency" | "open";
+  agency: string | null;
+  agency_zh: string | null;
 }
 /** A trip plan (backend api/trip_plan.py). Needs an account; one a day free, no limit on Plus. */
 export const postTripPlan = (payload: TripPlanRequest) => sfetch<TripPlanResponse>("/api/trip-plan", json("POST", payload));

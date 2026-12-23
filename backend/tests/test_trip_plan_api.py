@@ -22,6 +22,8 @@ def fake_bundle(refusal=None):
     b.place_label = "Lansing, MI"
     if refusal:
         b.refusal = refusal
+        if refusal == "no_water":
+            b.nearby = [{"id": 7, "name": "Finger Lake", "km": 15.6, "basis": "open"}]
         return b
     b.spots = [{"name": "Lake Lansing"}]
     b.say("where", "First choice: Lake Lansing.", "**首选：Lake Lansing**。", "FishEye", "https://example.org/a")
@@ -82,6 +84,10 @@ def test_a_place_that_cant_be_planned_uses_nothing(make_client, planner):
     body = c.post("/api/trip-plan", json=BODY).json()
     assert body["refusal"] == "state_not_open" and body["sections"] == []
     assert body["allowance"]["remaining"] == 1
+    planner["refusal"] = "no_water"
+    body = c.post("/api/trip-plan", json=BODY).json()
+    assert body["refusal"] == "no_water" and body["allowance"]["remaining"] == 1
+    assert body["nearby"] == [{"name": "Finger Lake", "km": 15.6, "basis": "open", "agency": None, "agency_zh": None}]
 
 
 def test_plus_has_no_daily_limit(make_client, planner, db_session):
