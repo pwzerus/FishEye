@@ -242,6 +242,12 @@ every coastal state, Alaska and Hawaii included, on the map (ADR 0062).
   from it when the catch is saved, for browsing catches by state, county and
   lake (ADR 0037). Nothing else of the file is kept.
 - Tool: `app/data_import/census_counties.py` (standard library only).
+- Also built from it (2026-12-27): the sea's shore, as 86,034 cells of 0.01
+  degree (`frontend/public/geo/sea-shore.json`, 258 KB, 68 KB gzipped), where
+  a coastal state's county has no county on its other side; the Great Lakes
+  and the borders with Canada and Mexico are left out. The map uses it to keep
+  "No lakes in this view" quiet by the sea. Tool:
+  `app/data_import/sea_shore.py`.
 
 ## Fish photo check
 

@@ -77,6 +77,16 @@ export function regionOf(file: StatesFile, code: string): StateRegion | null {
   };
 }
 
+/** The state whose outline holds a point; null at sea, on a Great Lake or
+ * abroad. */
+export function stateHolding(file: StatesFile, lat: number, lng: number): string | null {
+  // Alaska's outline runs west of -180 (the Aleutians), where a point east
+  // of the date line (+172 to +180) is drawn; test both.
+  const lngs = lng > 0 ? [lng, lng - 360] : [lng];
+  const f = file.features.find((s) => outerRings(s.geometry).some((ring) => lngs.some((x) => inRing(x, lat, ring))));
+  return f?.properties.code ?? null;
+}
+
 /**
  * The state a point is in. The outlines are rounded to two decimals, so a
  * lake on a coast or a border can land a hair outside every shape; it then
@@ -89,12 +99,9 @@ export function stateCodeAt(
   lng: number,
   prefer: Set<string> | null = null,
 ): string | null {
-  // Alaska's outline runs west of -180 (the Aleutians), where a point east
-  // of the date line (+172 to +180) is drawn; test both.
+  const holding = stateHolding(file, lat, lng);
+  if (holding) return holding;
   const lngs = lng > 0 ? [lng, lng - 360] : [lng];
-  for (const f of file.features) {
-    if (outerRings(f.geometry).some((ring) => lngs.some((x) => inRing(x, lat, ring)))) return f.properties.code;
-  }
   let fallback: string | null = null;
   for (const f of file.features) {
     const region = regionOf(file, f.properties.code);

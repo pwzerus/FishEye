@@ -34,7 +34,8 @@ import type { Viewport } from "./LakeMap";
 import { LocationSearchBar, type LocatedPoint } from "./LocationSearchBar";
 import { MapLegend } from "./MapLegend";
 import { SatelliteToggle } from "./SatelliteToggle";
-import { type StateRegion, loadStates, regionOf, stateCodeAt } from "./usStates";
+import { loadSeaShore, shoreNear } from "./seaShore";
+import { type StateRegion, loadStates, regionOf, stateCodeAt, stateHolding } from "./usStates";
 import {
   MIN_ZOOM_FOR_ALL_LAKES,
   MIN_PLACE_ZOOM,
@@ -594,8 +595,29 @@ export function MapView({ waterbodies: initialWaterbodies }: { waterbodies: Wate
 
   const national = mode === "national";
   const zoomedOut = !national && zoom !== null && zoom < MIN_ZOOM_FOR_ALL_LAKES;
-  const showEmpty =
+  const noLakes =
     !national && focusPoint !== null && zoom !== null && !loading && !zoomedOut && waterbodies.length === 0 && !placing;
+  // By the sea or out on it, a view without lakes is no news (seaShore.ts).
+  // Nothing is said until that is known; if it can't be, the note shows.
+  const [inlandView, setInlandView] = useState<MapViewState | null>(null);
+  useEffect(() => {
+    if (!noLakes || !lastView) return;
+    const [lat, lng] = lastView.center;
+    let live = true;
+    Promise.all([loadSeaShore(), loadStates()])
+      .then(([shore, states]) => {
+        // Wider than a street-level view, the sea in a corner of the map says
+        // little about the place in its middle.
+        const box = lastView.zoom > SEARCH_ZOOM ? lastBbox.current : null;
+        return shoreNear(shore, [lat, lng], box) || stateHolding(states, lat, lng) === null;
+      })
+      .catch(() => false)
+      .then((sea) => live && setInlandView(sea ? null : lastView));
+    return () => {
+      live = false;
+    };
+  }, [noLakes, lastView]);
+  const showEmpty = noLakes && inlandView !== null && inlandView === lastView;
 
   const offWater = draftWater.state === "off" && draftWater.required;
   const reportMissingHere = () => draft && setMissingAt([draft.latitude, draft.longitude]);
